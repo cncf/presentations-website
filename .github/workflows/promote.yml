@@ -1,0 +1,39 @@
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type promote to deploy Dev to Test and then Live
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  TERMINUS_TOKEN: ${{ secrets.TERMINUS_TOKEN }}
+  TERMINUS_SITE: ${{ secrets.TERMINUS_SITE }}
+
+jobs:
+  promote:
+    if: github.event.inputs.confirmation == 'promote'
+    runs-on: ubuntu-latest
+    container:
+      image: quay.io/pantheon-public/build-tools-ci:6.x
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate with Terminus
+        run: terminus -n auth:login --machine-token="$TERMINUS_TOKEN"
+
+      - name: Deploy Dev to Test
+        run: |
+          terminus -n env:deploy "$TERMINUS_SITE.test" \
+            --note="Promote presentation sync fixes from Dev"
+
+      - name: Deploy Test to Live
+        run: |
+          terminus -n env:deploy "$TERMINUS_SITE.live" \
+            --note="Promote presentation sync fixes"
