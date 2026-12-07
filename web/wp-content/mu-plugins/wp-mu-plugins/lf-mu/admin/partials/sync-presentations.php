@@ -79,17 +79,39 @@ foreach ( $remote_body as $pres ) {
 		$params['meta_input']['lf_presentation_license'] = $pres['license'];
 	}
 
-	$query = new WP_Query(
-		array(
-			'post_type'              => 'lf_presentation',
-			'meta_value'             => $lf_presentation_slides_url,
-			'no_found_rows'          => true,
-			'update_post_meta_cache' => false,
-			'update_post_term_cache' => false,
-			'fields'                 => 'ids',
-			'posts_per_page'         => 1,
-		)
-	);
+	// Match on the stable identity first so a corrected slides URL updates the
+	// existing record instead of creating a duplicate. Fall back to the slides
+	// URL for records whose title or date changed.
+	$query = null;
+	if ( ! empty( $pres['name'] ) && ! empty( $pres['date'] ) ) {
+		$query = new WP_Query(
+			array(
+				'post_type'              => 'lf_presentation',
+				'title'                  => $pres['name'],
+				'meta_key'               => 'lf_presentation_date',
+				'meta_value'             => $pres['date'],
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'fields'                 => 'ids',
+				'posts_per_page'         => 1,
+			)
+		);
+	}
+
+	if ( ! $query || ! $query->have_posts() ) {
+		$query = new WP_Query(
+			array(
+				'post_type'              => 'lf_presentation',
+				'meta_value'             => $lf_presentation_slides_url,
+				'no_found_rows'          => true,
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
+				'fields'                 => 'ids',
+				'posts_per_page'         => 1,
+			)
+		);
+	}
 	if ( $query->have_posts() ) {
 		$query->the_post();
 		$params['ID'] = get_the_ID(); // post to update.
