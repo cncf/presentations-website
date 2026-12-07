@@ -115,6 +115,30 @@ foreach ( $remote_body as $pres ) {
 	if ( $query->have_posts() ) {
 		$query->the_post();
 		$params['ID'] = get_the_ID(); // post to update.
+
+		// Remove records left behind when a slides URL changed before the
+		// title/date identity match existed. Trash instead of deleting so an
+		// editor can restore a record if this ever picks the wrong one.
+		if ( ! empty( $pres['name'] ) && ! empty( $pres['date'] ) ) {
+			$duplicates = new WP_Query(
+				array(
+					'post_type'              => 'lf_presentation',
+					'title'                  => $pres['name'],
+					'meta_key'               => 'lf_presentation_date',
+					'meta_value'             => $pres['date'],
+					'no_found_rows'          => true,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+					'fields'                 => 'ids',
+					'posts_per_page'         => -1,
+				)
+			);
+			foreach ( $duplicates->posts as $duplicate_id ) {
+				if ( (int) $duplicate_id !== (int) $params['ID'] ) {
+					wp_trash_post( $duplicate_id );
+				}
+			}
+		}
 	}
 
 	$newid = wp_insert_post( $params ); // will insert or update the post as needed.
